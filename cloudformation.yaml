@@ -324,22 +324,9 @@ Resources:
       SubnetIds: [ !Ref PrivateDBSubnet1, !Ref PrivateDBSubnet2 ]
       Tags: [{Key: Name, Value: Example-DB-subnet-group}]
 
-###########
-# NUEVO: Secrets Manager
-###########
-  DBSecret:
-    Type: AWS::SecretsManager::Secret
-    Properties:
-      Name: !Sub "rds!-db-${AWS::StackName}"
-      Description: "Credenciales para RDS"
-      GenerateSecretString:
-        SecretStringTemplate: '{"username": "admin"}' 
-        GenerateStringKey: "password"
-        PasswordLength: 16
-        ExcludeCharacters: "\"@/\\"
 
 ###########
-# NUEVO: RDS Database
+# NUEVO: RDS Database con secrets manager
 ###########
 
   MyDB:
@@ -347,10 +334,8 @@ Resources:
     Properties:
       DBName: countries
       Engine: mysql
-      MasterUsername: 
-        !Join [ "", [ "{{resolve:secretsmanager:", !Ref DBSecret, ":SecretString:username}}" ]]
-      MasterUserPassword: 
-        !Join [ "", [ "{{resolve:secretsmanager:", !Ref DBSecret, ":SecretString:password}}" ]]
+      ManageMasterUserPassword: true
+      MasterUsername: admin
       DBInstanceClass: db.t3.micro
       AllocatedStorage: 20
       VPCSecurityGroups: 
@@ -429,6 +414,12 @@ Resources:
               wget https://aws-tc-largeobjects.s3.us-west-2.amazonaws.com/CUR-TF-200-ACACAD-3-113230/22-lab-Capstone-project/s3/Example.zip
               #wget https://aws-tc-largeobjects.s3-us-west-2.amazonaws.com/CUR-TF-200-ACACAD-3-89090/22-lab-course-project/s3/Example.zip
               unzip Example.zip
+              # --- CORRECCIÓN ---
+              # 1. Busca la línea que conecta con $_SESSION
+              # 2. La reemplaza por: la misma línea comentada (#) + salto de línea (\n) + la nueva conexión correcta
+              sed -i "s/.*\$conn = new mysqli(\$_SESSION.*/# &\n        \$conn = new mysqli(\$ep, \$un, \$pw, \$db);/" lifeexpectancy.php
+              # ------------------------------
+
               chkconfig httpd on
               service httpd start
               #wget https://aws-tc-largeobjects.s3.us-west-2.amazonaws.com/CUR-TF-200-ACACAD-2/21-course-project/s3/Countrydatadump.sql
