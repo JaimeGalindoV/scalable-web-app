@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: 2010-09-09
-Description: CUR-TF-200-ACACAD-3 Lab Project (Updated with ALB, ASG, RDS)
+Description: Final proyect
 
 Parameters:
 
@@ -16,10 +16,10 @@ Parameters:
 Resources:
 
 ###########
-# LabVPC with Internet Gateway
+# VPC with Internet Gateway
 ###########
 
-  LabVPC:
+  VPC:
     Type: AWS::EC2::VPC
     Properties:
       CidrBlock: 10.0.0.0/16
@@ -40,10 +40,10 @@ Resources:
     Type: AWS::EC2::VPCGatewayAttachment
     DependsOn:
       - IGW
-      - LabVPC
+      - VPC
     Properties:
       InternetGatewayId: !Ref IGW
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
 
   # A NAT Gateway:
   NATGateway:
@@ -55,10 +55,10 @@ Resources:
       SubnetId: !Ref PublicSubnet1
       Tags:
       - Key: Name
-        Value: !Sub Lab-NATGW
+        Value: NATGW
   ElasticIPAddress:
     Type: AWS::EC2::EIP
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
       Domain: vpc
 
@@ -68,27 +68,27 @@ Resources:
 
   PrivateSubnet1:
     Type: AWS::EC2::Subnet
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       CidrBlock: 10.0.3.0/24
       AvailabilityZone: !Select [ 0, !GetAZs '' ]
       Tags: [{Key: Name, Value: Private Subnet 1}]
 
   PrivateSubnet2:
     Type: AWS::EC2::Subnet
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       CidrBlock: 10.0.4.0/24
       AvailabilityZone: !Select [ 1, !GetAZs '' ]
       Tags: [{Key: Name, Value: Private Subnet 2}]
 
   PublicRouteTable:
     Type: AWS::EC2::RouteTable
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       Tags: [{Key: Name, Value: Public Route Table}]
 
   PublicRoute:
@@ -105,9 +105,9 @@ Resources:
 
   PrivateRouteTableApp:
     Type: AWS::EC2::RouteTable
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       Tags: [{Key: Name, Value: Private Route Table App}]
 
   PrivateRouteApp:
@@ -124,16 +124,16 @@ Resources:
 
   PrivateRouteTableDB:
     Type: AWS::EC2::RouteTable
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       Tags: [{Key: Name, Value: Private DB Route Table}]
 
   PublicSubnet1:
     Type: AWS::EC2::Subnet
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       MapPublicIpOnLaunch: true
       CidrBlock: 10.0.1.0/24
       AvailabilityZone: !Select [ 0, !GetAZs '' ]
@@ -141,9 +141,9 @@ Resources:
 
   PublicSubnet2:
     Type: AWS::EC2::Subnet
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       MapPublicIpOnLaunch: true
       CidrBlock: 10.0.2.0/24
       AvailabilityZone: !Select [ 1, !GetAZs '' ]
@@ -180,18 +180,18 @@ Resources:
 
   PrivateDBSubnet1:
     Type: AWS::EC2::Subnet
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       CidrBlock: 10.0.5.0/24
       AvailabilityZone: !Select [ 0, !GetAZs '' ]
       Tags: [{Key: Name, Value: Private DB Subnet 1}]
 
   PrivateDBSubnet2:
     Type: AWS::EC2::Subnet
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       CidrBlock: 10.0.6.0/24
       AvailabilityZone: !Select [ 1, !GetAZs '' ]
       Tags: [{Key: Name, Value: Private DB Subnet 2}]
@@ -218,40 +218,8 @@ Resources:
     Type: AWS::IAM::InstanceProfile
     Properties:
       Path: /
-      Roles: [!Ref AppRole]
+      Roles: ['LabRole']
       InstanceProfileName: Inventory-App-Role
-
-  AppRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: Inventory-App-Role
-      ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/ReadOnlyAccess
-        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
-      AssumeRolePolicyDocument:
-        Version: 2012-10-17
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service:
-                - ec2.amazonaws.com
-            Action:
-              - sts:AssumeRole
-      Path: /
-      Policies:
-        - PolicyName: secretsaccess
-          PolicyDocument:
-            Version: 2012-10-17
-            Statement:
-              - Effect: Allow
-                Action:
-                      - secretsmanager:CreateSecret
-                      - secretsmanager:GetSecretValue
-                      - secretsmanager:DescribeSecret
-                      - secretsmanager:PutSecretValue
-                      - secretsmanager:ListSecrets
-                      - secretsmanager:UpdateSecret
-                Resource: !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:*
 
 ###########
 # ALB Security Group
@@ -259,11 +227,11 @@ Resources:
 
   ALBSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
       GroupName: ALBSG
       GroupDescription: Port 80
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 80
@@ -273,6 +241,7 @@ Resources:
           FromPort: 443
           ToPort: 443
           CidrIp: 0.0.0.0/0
+      Tags: [{Key: Name, Value: ALBSG}]
 
 ###########
 # App Security Group
@@ -280,11 +249,11 @@ Resources:
 
   AppSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
       GroupName: Inventory-App
       GroupDescription: Enable access to App
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 80
@@ -294,9 +263,7 @@ Resources:
           FromPort: 443
           ToPort: 443
           SourceSecurityGroupId: !Ref ALBSecurityGroup
-      Tags:
-        - Key: Name
-          Value: Inventory-App
+      Tags: [{Key: Name, Value: Inventory-App}]
 
 ###########
 # DB Security Group
@@ -304,25 +271,25 @@ Resources:
 
   DBSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    DependsOn: LabVPC
+    DependsOn: VPC
     Properties:
-      GroupName: ExampleDB-SG
+      GroupName: DB-SG
       GroupDescription: Enable access to MySQL
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 3306
           ToPort: 3306
           SourceSecurityGroupId: !Ref AppSecurityGroup
-      Tags: [{Key: Name, Value: ExampleD-BSG}]
+      Tags: [{Key: Name, Value: DB-SG}]
   
 ## Create DB subnet group
   DBSubnetGroup:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
-      DBSubnetGroupDescription: Example-DB-subnet-group
+      DBSubnetGroupDescription: DB-subnet-group
       SubnetIds: [ !Ref PrivateDBSubnet1, !Ref PrivateDBSubnet2 ]
-      Tags: [{Key: Name, Value: Example-DB-subnet-group}]
+      Tags: [{Key: Name, Value: DB-subnet-group}]
 
 
 ###########
@@ -357,13 +324,13 @@ Resources:
       Type: application
       Tags:
         - Key: Name
-          Value: Example-application-LoadBalancer
+          Value: application-LoadBalancer
 
   MyTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
       Name: "Proyect-TG"
-      VpcId: !Ref LabVPC
+      VpcId: !Ref VPC
       Port: 80
       Protocol: HTTP
       TargetType: instance
@@ -414,11 +381,9 @@ Resources:
               wget https://aws-tc-largeobjects.s3.us-west-2.amazonaws.com/CUR-TF-200-ACACAD-3-113230/22-lab-Capstone-project/s3/Example.zip
               #wget https://aws-tc-largeobjects.s3-us-west-2.amazonaws.com/CUR-TF-200-ACACAD-3-89090/22-lab-course-project/s3/Example.zip
               unzip Example.zip
+
               # --- CORRECCIÓN ---
-              # 1. Busca la línea que conecta con $_SESSION
-              # 2. La reemplaza por: la misma línea comentada (#) + salto de línea (\n) + la nueva conexión correcta
               sed -i "s/.*\$conn = new mysqli(\$_SESSION.*/# &\n        \$conn = new mysqli(\$ep, \$un, \$pw, \$db);/" lifeexpectancy.php
-              # ------------------------------
 
               chkconfig httpd on
               service httpd start
